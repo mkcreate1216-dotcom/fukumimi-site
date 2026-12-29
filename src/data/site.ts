@@ -16,13 +16,12 @@ export const SITE = {
   copyrightYear: 2026,
   /**
    * 外部リンク設定（URLが空文字の項目はフッター・ヘッダーに自動非表示になります）
-   * X や note、お問い合わせ先を公開したらここにURLを追加してください。
+   * X や note を公開したらここにURLを追加してください（お問い合わせは X を想定）。
    */
   links: {
     github: 'https://github.com/mkcreate1216-dotcom',
     x: '',
     note: '',
-    contact: '',
   },
 } as const;
 
@@ -32,7 +31,6 @@ export function getActiveSocialLinks(): SocialLink[] {
     { label: 'GitHub', href: SITE.links.github },
     { label: 'X', href: SITE.links.x },
     { label: 'note', href: SITE.links.note },
-    { label: 'Contact', href: SITE.links.contact },
   ];
-  return candidates.filter((item) => /^https?:\/\/|^mailto:/i.test(item.href));
+  return candidates.filter((item) => /^https?:\/\//i.test(item.href));
 }

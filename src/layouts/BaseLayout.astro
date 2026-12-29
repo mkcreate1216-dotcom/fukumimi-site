@@ -115,16 +115,17 @@ const socialLinks = getActiveSocialLinks();
       <footer class="footer">
         <span>© {SITE.copyrightYear} {SITE.brand}</span>
         <div class="footer-links">
+          <a href="/">Works</a>
+          <a href="/journal/">Journal</a>
           {socialLinks.map((link) => (
             <a
               href={link.href}
-              target={link.href.startsWith('http') ? '_blank' : undefined}
-              rel={link.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+              target="_blank"
+              rel="noopener noreferrer"
             >
               {link.label} ↗
             </a>
           ))}
-          <a href="/journal/">Journal</a>
         </div>
         <span>Cloudflare Workers</span>
       </footer>
