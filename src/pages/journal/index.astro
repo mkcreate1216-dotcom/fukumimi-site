@@ -1,0 +1,159 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+
+const allEntries = (await getCollection('journal', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.localeCompare(a.data.date),
+);
+
+const totalCount = String(allEntries.length).padStart(2, '0');
+---
+
+<BaseLayout
+  title={`Journal — ${SITE.brand}`}
+  description="個人開発の設計メモや技術実験の記録。fukumimi.app のサイト内記事と note の記事をまとめています。"
+  activeNav="journal"
+>
+  <section class="journal-page" aria-label="開発・実験ノート一覧">
+    <div class="journal-hero">
+      <h1 class="journal-hero-title">
+        <span>Journal</span>
+        <span class="journal-hero-jp">開発・実験ノート</span>
+      </h1>
+      <p class="journal-hero-sub">
+        個人開発の設計メモや技術実験の記録。サイト内の記事と、note の記事をひとつの一覧にまとめています。
+      </p>
+    </div>
+
+    <div class="journal-head">
+      <div id="journal-filters" class="filter-group" role="tablist" aria-label="掲載媒体で絞り込み">
+        <button type="button" class="filter-btn is-active" data-filter="all" role="tab" aria-selected="true">
+          All
+        </button>
+        <button type="button" class="filter-btn" data-filter="site" role="tab" aria-selected="false">
+          fukumimi.app
+        </button>
+        <button type="button" class="filter-btn" data-filter="note" role="tab" aria-selected="false">
+          note
+        </button>
+      </div>
+      <span id="journal-count">{totalCount} Entries</span>
+    </div>
+
+    <div id="journal-list" class="journal-list">
+      {allEntries.map((entry) => {
+        const isExternalOnly = Boolean(entry.data.externalUrl);
+        const href = entry.data.externalUrl ?? `/journal/${entry.id}/`;
+        const isNote = entry.data.source === 'note';
+        const sourceLabel = isNote ? 'note' : 'fukumimi.app';
+        const displayDate = entry.data.date.slice(0, 7).replace('-', '.');
+
+        return (
+          <a
+            href={href}
+            class="journal-row"
+            data-source={entry.data.source}
+            target={isExternalOnly ? '_blank' : undefined}
+            rel={isExternalOnly ? 'noopener noreferrer' : undefined}
+          >
+            <span class="j-date">{displayDate}</span>
+            <div>
+              <h2 class="j-title">{entry.data.title}</h2>
+              <p class="j-sub">{entry.data.summary}</p>
+            </div>
+            <div class="j-meta">
+              <span>{entry.data.tag}</span>
+              <span class={`j-source ${isNote ? 'is-note' : ''}`}>{sourceLabel}</span>
+              <span class="j-arrow" aria-hidden="true">{isExternalOnly ? '↗' : '→'}</span>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+
+    <a href="/" class="cross-link-bar" style="margin-top: 40px;">
+      <div>
+        <span class="cross-link-kicker">Back · Works / ポートフォリオ</span>
+        <span class="cross-link-title">公開中のアプリ一覧を見る</span>
+      </div>
+      <span class="cross-link-arrow">Works →</span>
+    </a>
+  </section>
+</BaseLayout>
+
+<script>
+  const SCROLL_KEY = 'fukumimi-journal-scroll';
+  const FILTER_KEY = 'fukumimi-journal-filter';
+
+  const filterButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('#journal-filters .filter-btn'),
+  );
+  const rows = Array.from(
+    document.querySelectorAll<HTMLAnchorElement>('#journal-list .journal-row'),
+  );
+  const countEl = document.getElementById('journal-count');
+
+  function applyFilter(filter: string) {
+    let visible = 0;
+    rows.forEach((row) => {
+      const match = filter === 'all' || row.dataset.source === filter;
+      row.classList.toggle('is-filtered-out', !match);
+      if (match) visible += 1;
+    });
+
+    filterButtons.forEach((btn) => {
+      const active = btn.dataset.filter === filter;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    if (countEl) {
+      const label = visible === 1 ? 'Entry' : 'Entries';
+      countEl.textContent = `${String(visible).padStart(2, '0')} ${label}`;
+    }
+
+    try {
+      sessionStorage.setItem(FILTER_KEY, filter);
+    } catch {}
+  }
+
+  filterButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyFilter(btn.dataset.filter || 'all');
+    });
+  });
+
+  // Save current scroll position before navigating into an internal article
+  rows.forEach((row) => {
+    if (row.target !== '_blank') {
+      row.addEventListener('click', () => {
+        try {
+          sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+        } catch {}
+      });
+    }
+  });
+
+  // Restore filter and scroll position when returning from an article
+  try {
+    const savedFilter = sessionStorage.getItem(FILTER_KEY);
+    if (savedFilter && ['all', 'site', 'note'].includes(savedFilter)) {
+      applyFilter(savedFilter);
+    }
+
+    const fromArticle =
+      document.referrer &&
+      new URL(document.referrer).pathname.startsWith('/journal/') &&
+      new URL(document.referrer).pathname !== '/journal/';
+
+    const savedY = sessionStorage.getItem(SCROLL_KEY);
+    if (fromArticle && savedY) {
+      const y = Number(savedY);
+      if (Number.isFinite(y) && y > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, y));
+      }
+      sessionStorage.removeItem(SCROLL_KEY);
+    }
+  } catch {}
+</script>

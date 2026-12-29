@@ -1,0 +1,86 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+
+export async function getStaticPaths() {
+  const entries = (
+    await getCollection('journal', ({ data }) => !data.draft && !data.externalUrl)
+  ).sort((a, b) => b.data.date.localeCompare(a.data.date));
+
+  return entries.map((entry, idx) => ({
+    params: { slug: entry.id },
+    props: {
+      entry,
+      nextEntry: entries.length > 1 ? entries[(idx + 1) % entries.length] : null,
+    },
+  }));
+}
+
+const { entry, nextEntry } = Astro.props;
+const { Content } = await render(entry);
+
+const displayDate = entry.data.date.replace(/-/g, '.');
+const sourceLabel = entry.data.source === 'note' ? 'note' : 'fukumimi.app';
+const canonicalUrl = entry.data.noteUrl || undefined;
+---
+
+<BaseLayout
+  title={`${entry.data.title} — ${SITE.brand}`}
+  description={entry.data.summary}
+  activeNav="journal"
+  canonicalUrl={canonicalUrl}
+  ogType="article"
+>
+  <article class="article-view">
+    <a href="/journal/" class="article-back">← Back to Journal</a>
+
+    <div class="article-meta">
+      <time datetime={entry.data.date}>{displayDate}</time>
+      <span class="tag">{entry.data.tag}</span>
+      <span>{sourceLabel}</span>
+      <span>{entry.data.readTime}</span>
+    </div>
+
+    <h1 class="article-h1">{entry.data.title}</h1>
+
+    {entry.data.noteUrl && (
+      <div class="article-ext-banner">
+        <span>この記事は note でも公開しています（原本：note）</span>
+        <a
+          href={entry.data.noteUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          note で読む ↗
+        </a>
+      </div>
+    )}
+
+    <p class="article-lead">{entry.data.summary}</p>
+
+    <div class="article-body">
+      <Content />
+    </div>
+
+    <nav class="article-footer-nav" aria-label="記事ナビゲーション">
+      <a href="/journal/" class="article-back" style="margin-bottom: 0;">
+        ← 記事一覧へ戻る
+      </a>
+      {nextEntry && (
+        <a href={`/journal/${nextEntry.id}/`} class="article-next-btn">
+          Next: {nextEntry.data.title.slice(0, 20)}
+          {nextEntry.data.title.length > 20 ? '…' : ''} →
+        </a>
+      )}
+    </nav>
+  </article>
+</BaseLayout>
+
+<script>
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      window.location.href = '/journal/';
+    }
+  });
+</script>

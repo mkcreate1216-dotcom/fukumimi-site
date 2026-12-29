@@ -1,0 +1,189 @@
+---
+import '../styles/global.css';
+import { SITE, getActiveSocialLinks } from '../data/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  activeNav?: 'works' | 'journal';
+  canonicalUrl?: string;
+  ogType?: 'website' | 'article';
+}
+
+const {
+  title = SITE.title,
+  description = SITE.description,
+  activeNav = 'works',
+  canonicalUrl,
+  ogType = 'website',
+} = Astro.props;
+
+const resolvedCanonical =
+  canonicalUrl || new URL(Astro.url.pathname, SITE.url).toString();
+const socialLinks = getActiveSocialLinks();
+---
+
+<!doctype html>
+<html lang="ja" data-theme="paper">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('fukumimi-theme');
+          const theme = saved === 'noir' ? 'noir' : 'paper';
+          document.documentElement.setAttribute('data-theme', theme);
+          const meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.setAttribute('content', theme === 'noir' ? 'dark' : 'light');
+        } catch {
+          document.documentElement.setAttribute('data-theme', 'paper');
+        }
+      })();
+    </script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={resolvedCanonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={SITE.brand} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={resolvedCanonical} />
+    <meta property="og:locale" content={SITE.locale} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="header">
+        <a href="/" class="brand">
+          <span class="dot" aria-hidden="true"></span>
+          <span>{SITE.brand}</span>
+        </a>
+
+        <div class="header-right">
+          <nav class="primary-nav" aria-label="メインナビゲーション">
+            <a
+              href="/"
+              class={`nav-tab ${activeNav === 'works' ? 'is-active' : ''}`}
+              aria-current={activeNav === 'works' ? 'page' : undefined}
+            >
+              Works
+            </a>
+            <a
+              href="/journal/"
+              class={`nav-tab ${activeNav === 'journal' ? 'is-active' : ''}`}
+              aria-current={activeNav === 'journal' ? 'page' : undefined}
+            >
+              Journal
+            </a>
+          </nav>
+
+          {SITE.links.github && (
+            <a
+              href={SITE.links.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="header-ext nav-hide"
+            >
+              GitHub
+            </a>
+          )}
+
+          <span id="clock" class="clock" aria-hidden="true">--:--:-- JST</span>
+
+          <button
+            id="theme-btn"
+            type="button"
+            class="theme-toggle"
+            aria-label="カラーテーマを切り替え"
+            title="PAPER / NOIR 切り替え"
+          >
+            <span class="theme-orb" aria-hidden="true"></span>
+            <span id="theme-label">NOIR</span>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <slot />
+      </main>
+
+      <footer class="footer">
+        <span>© {SITE.copyrightYear} {SITE.brand}</span>
+        <div class="footer-links">
+          {socialLinks.map((link) => (
+            <a
+              href={link.href}
+              target={link.href.startsWith('http') ? '_blank' : undefined}
+              rel={link.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+            >
+              {link.label} ↗
+            </a>
+          ))}
+          <a href="/journal/">Journal</a>
+        </div>
+        <span>Cloudflare Workers</span>
+      </footer>
+    </div>
+
+    <script>
+      const THEME_KEY = 'fukumimi-theme';
+
+      function getTheme(): 'paper' | 'noir' {
+        return document.documentElement.getAttribute('data-theme') === 'noir'
+          ? 'noir'
+          : 'paper';
+      }
+
+      function applyTheme(next: 'paper' | 'noir', persist = true) {
+        document.documentElement.setAttribute('data-theme', next);
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', next === 'noir' ? 'dark' : 'light');
+        const label = document.getElementById('theme-label');
+        if (label) label.textContent = next === 'noir' ? 'PAPER' : 'NOIR';
+        if (persist) {
+          try {
+            localStorage.setItem(THEME_KEY, next);
+          } catch {}
+        }
+        window.dispatchEvent(new CustomEvent('fukumimi:themechange', { detail: next }));
+      }
+
+      function updateClock() {
+        const el = document.getElementById('clock');
+        if (!el) return;
+        try {
+          const t = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Tokyo',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false,
+          }).format(new Date());
+          el.textContent = `${t} JST`;
+        } catch {}
+      }
+
+      // Sync initial button label with pre-applied FOUC-free theme
+      applyTheme(getTheme(), false);
+
+      document.getElementById('theme-btn')?.addEventListener('click', () => {
+        applyTheme(getTheme() === 'noir' ? 'paper' : 'noir', true);
+      });
+
+      // Keep tabs in sync if theme is toggled in another tab
+      window.addEventListener('storage', (e) => {
+        if (e.key === THEME_KEY) {
+          applyTheme(e.newValue === 'noir' ? 'noir' : 'paper', false);
+        }
+      });
+
+      updateClock();
+      window.setInterval(updateClock, 1000);
+    </script>
+  </body>
+</html>

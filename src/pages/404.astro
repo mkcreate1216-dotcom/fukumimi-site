@@ -1,0 +1,24 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../data/site';
+---
+
+<BaseLayout title={`404 — ${SITE.brand}`} description="お探しのページが見つかりませんでした。" activeNav="works">
+  <section class="not-found">
+    <span class="not-found-code">404 // NOT FOUND</span>
+    <h1 class="not-found-title">お探しのページが見つかりませんでした。</h1>
+    <p class="not-found-desc">
+      URLが変更されたか、削除された可能性があります。公開中のアプリ一覧または開発ノートからお探しください。
+    </p>
+    <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:12px;">
+      <a href="/" class="launch-link">
+        <span>Works へ戻る</span>
+        <span aria-hidden="true">→</span>
+      </a>
+      <a href="/journal/" class="launch-link">
+        <span>Journal を読む</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </section>
+</BaseLayout>
